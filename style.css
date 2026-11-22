@@ -92,3 +92,20 @@
   #daily-date { margin: 6px 0 12px; }
   .daily-caption { margin-top: 10px; }
 }
+
+/* Loopy-derived honeycomb board shares the same edge controls and themes. */
+.hex-board .clue { font-size: 20px; }
+.hex-board[data-hex-size="7"] .clue { font-size: 17px; }
+.hex-board[data-hex-size="9"] .clue { font-size: 14px; }
+.hex-board .grid-dot { width: 5px; height: 5px; }
+.hex-edge.cross::after { transform: rotate(var(--edge-undo-rotation)); }
+.footer-links { display: flex; gap: 20px; align-items: center; }
+.footer-links a { font-size: 12px; color: var(--muted); }
+@media(max-width:650px) {
+  .grid-field { grid-column: 1 / -1; }
+  .hex-board .clue { font-size: 18px; }
+  .hex-board[data-hex-size="7"] .clue { font-size: 15px; }
+  .hex-board[data-hex-size="9"] .clue { font-size: 12px; }
+  .hex-board .grid-dot { width: 4px; height: 4px; }
+  .footer-links { gap: 12px; }
+}

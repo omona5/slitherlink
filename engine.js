@@ -1,5 +1,7 @@
 // Pure puzzle logic, shared by the browser, generator, and tests.
-export function topology(n) {
+import {honeycomb,mirrorHoneycomb} from './loopy-grid.js';
+export function topology(n,grid='square') {
+  if(grid==='hex')return honeycomb(n);
   const edges = [], cells = Array.from({length:n*n},()=>[]), vertices = Array.from({length:(n+1)**2},()=>[]);
   function add(a,b,adjacent) {
     const id=edges.length; edges.push({a,b,cells:adjacent});
@@ -50,7 +52,7 @@ export function solve(t,clues,{limit=2,budget=100000}={}) {
       if(closed){if(component.length!==active.length)return;const candidate=s.map(v=>v===1?1:0);if(clues.every((v,c)=>v===null||t.cells[c].reduce((a,e)=>a+candidate[e],0)===v))solutions.push(candidate);return;}
     }
     let best=-1,score=-1;
-    s.forEach((v,e)=>{if(v!==-1)return;const edge=t.edges[e];const weight=edge.cells.reduce((a,c)=>a+(clues[c]===null?0:5-t.cells[c].filter(i=>s[i]===-1).length),0)+[edge.a,edge.b].reduce((a,v)=>a+t.vertices[v].filter(i=>s[i]===1).length*3,0);if(weight>score){best=e;score=weight;}});
+    s.forEach((v,e)=>{if(v!==-1)return;const edge=t.edges[e];const weight=edge.cells.reduce((a,c)=>a+(clues[c]===null?0:t.cells[c].length+1-t.cells[c].filter(i=>s[i]===-1).length),0)+[edge.a,edge.b].reduce((a,v)=>a+t.vertices[v].filter(i=>s[i]===1).length*3,0);if(weight>score){best=e;score=weight;}});
     if(best<0)return;
     for(const value of [1,0]){const next=s.slice();next[best]=value;search(next);}
   }
@@ -58,6 +60,7 @@ export function solve(t,clues,{limit=2,budget=100000}={}) {
 }
 export function rng(seed){return ()=>{seed|=0;seed=seed+0x6D2B79F5|0;let a=Math.imul(seed^seed>>>15,1|seed);a^=a+Math.imul(a^a>>>7,61|a);return ((a^a>>>14)>>>0)/4294967296;};}
 export function transformPuzzle(p,turns=0,mirror=false){
+  if(p.grid==='hex')return mirrorHoneycomb(p,mirror);
   const t=topology(p.n),mapVertex=v=>{let r=Math.floor(v/(p.n+1)),c=v%(p.n+1);if(mirror)c=p.n-c;for(let i=0;i<turns;i++)[r,c]=[c,p.n-r];return r*(p.n+1)+c;};
   const lookup=new Map(t.edges.map((e,i)=>[[e.a,e.b].sort((a,b)=>a-b).join(','),i]));
   const solution=Array(t.edges.length).fill(0);t.edges.forEach((e,i)=>{solution[lookup.get([mapVertex(e.a),mapVertex(e.b)].sort((a,b)=>a-b).join(','))]=p.solution[i];});
