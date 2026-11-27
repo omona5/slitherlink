@@ -110,3 +110,10 @@
   .footer-links { gap: 12px; }
 }
 #daily-overall { font-size: 14px; color: var(--green); margin: 10px 0 14px; }
+
+/* Keep the input tools attached to the board, independently of sidebar height. */
+.game-column { min-width: 0; width: 100%; }
+.game-column > .under-board { margin: 16px 0 28px; gap: 10px; }
+@media(max-width:650px) {
+  .game-column > .under-board { margin: 19px 0 29px; gap: 12px; }
+}
