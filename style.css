@@ -109,3 +109,4 @@
   .hex-board .grid-dot { width: 4px; height: 4px; }
   .footer-links { gap: 12px; }
 }
+#daily-overall { font-size: 14px; color: var(--green); margin: 10px 0 14px; }

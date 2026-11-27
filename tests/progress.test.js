@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { restoreElapsed, dailyCount, shareText, puzzleUrl, parsePuzzleLink } from '../progress.js';
+import { restoreElapsed, dailyCount, shareText, puzzleUrl, parsePuzzleLink, nextDailyChallenge } from '../progress.js';
 
 test('running timers include reload time and continue across repeated saves', () => {
   const saved = { elapsed: 12500, started: true, running: true, savedAt: 100000 };
@@ -40,26 +40,26 @@ test('daily share includes exact puzzle details and nine completion marks withou
   assert.match(text, /https:\/\/slitherlink.omona.dev\//);
 });
 
-test('practice share does not claim daily completion', () => {
-  const text = shareText({ size: 5, level: 'easy', elapsed: 1000, hints: 0, mode: 'practice', seed: 123 });
-  assert.match(text, /자유 연습 완성/);
+test('sharing only generates daily challenge links with no practice seed', () => {
+  const text = shareText({ size: 5, level: 'easy', elapsed: 1000, hints: 0, date:'2026-11-27', records:{} });
+  assert.match(text, /오늘의 퍼즐/);
   assert.match(text, /00:01 · 힌트 없이 완성/);
-  assert.doesNotMatch(text, /데일리|undefined/);
+  assert.doesNotMatch(text, /자유 연습|undefined|seed=/);
 });
 
-test('daily links preserve size, difficulty and original date when opened later', () => {
+test('daily links preserve the current challenge but expire the following day', () => {
   const puzzle = { size: 9, level: 'hard', mode: 'daily', date: '2026-11-19' };
   const url = new URL(puzzleUrl(puzzle));
   assert.equal(url.origin, 'https://slitherlink.omona.dev');
-  assert.deepEqual(parsePuzzleLink(url.search, '2026-11-20'), puzzle);
+  assert.deepEqual(parsePuzzleLink(url.search, '2026-11-19'), puzzle);
+  assert.equal(parsePuzzleLink(url.search, '2026-11-20'), null);
   const text = shareText({ ...puzzle, elapsed: 60000, hints: 0, records: {} });
   assert.equal(text.split('\n').at(-1), url.href);
 });
 
-test('practice links preserve the exact seed, including zero and the unsigned maximum', () => {
+test('old practice links cannot unlock extra puzzles', () => {
   for (const size of [5,7,9]) for (const level of ['easy','medium','hard']) for (const seed of [0,123456,4294967295]) {
-    const puzzle = { size, level, mode: 'practice', seed };
-    assert.deepEqual(parsePuzzleLink(new URL(puzzleUrl(puzzle)).search, '2026-11-20'), puzzle);
+    assert.equal(parsePuzzleLink(`?mode=practice&size=${size}&level=${level}&seed=${seed}`, '2026-11-20'), null);
   }
 });
 
@@ -81,10 +81,23 @@ test('malformed links cannot apply invalid dimensions, modes, dates, or seeds', 
   for (const query of invalid) assert.equal(parsePuzzleLink(query, '2026-11-20'), null, query);
 });
 
-test('new puzzle URLs replace stale link parameters and never include sender progress', () => {
-  const url = new URL(puzzleUrl({ mode:'practice',size:7,level:'medium',seed:42 }, 'http://localhost:4173/?mode=daily&date=2026-11-19#old'));
+test('daily URLs remove stale practice parameters and never include sender progress', () => {
+  const url = new URL(puzzleUrl({size:7,level:'medium',date:'2026-11-27'}, 'http://localhost:4173/?mode=practice&seed=42#old'));
   assert.equal(url.origin, 'http://localhost:4173');
-  assert.equal(url.searchParams.has('date'), false);
+  assert.equal(url.searchParams.get('date'), '2026-11-27');
+  assert.equal(url.searchParams.get('mode'), 'daily');
+  assert.equal(url.searchParams.has('seed'), false);
   assert.equal(url.hash, '');
-  assert.deepEqual([...url.searchParams.keys()], ['v','mode','size','level','seed']);
+  assert.deepEqual([...url.searchParams.keys()], ['v','mode','size','level','date']);
+});
+
+test('next challenge stops after exactly nine square and nine hex completions',()=>{
+  const all=Object.fromEntries([5,7,9].flatMap(size=>['easy','medium','hard'].map(level=>[`${size}:${level}`,{}])));
+  assert.equal(dailyCount(all)+dailyCount(all),18);
+  assert.equal(nextDailyChallenge(all,all),null);
+  assert.deepEqual(nextDailyChallenge(all,{},'square'),{grid:'hex',size:5,level:'easy'});
+  assert.deepEqual(nextDailyChallenge({},all,'hex'),{grid:'square',size:5,level:'easy'});
+  assert.deepEqual(nextDailyChallenge({},{} ,'hex'),{grid:'hex',size:5,level:'easy'});
+  const oneLeft={...all};delete oneLeft['9:hard'];
+  assert.deepEqual(nextDailyChallenge(all,oneLeft),{grid:'hex',size:9,level:'hard'});
 });

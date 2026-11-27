@@ -22,17 +22,26 @@ export function dailyCount(records) {
     count + LEVELS.filter(level => records?.[`${size}:${level}`]).length, 0);
 }
 
-export function puzzleUrl({ size, level, mode, date, seed, grid='square' }, base = 'https://slitherlink.omona.dev/') {
+export function nextDailyChallenge(square, hex, preferred = 'square') {
+  const records = { square, hex };
+  for (const grid of [preferred, preferred === 'square' ? 'hex' : 'square']) {
+    for (const size of SIZES) for (const level of LEVELS) {
+      if (!records[grid]?.[`${size}:${level}`]) return { grid, size, level };
+    }
+  }
+  return null;
+}
+
+export function puzzleUrl({ size, level, date, grid='square' }, base = 'https://slitherlink.omona.dev/') {
   const url = new URL(base);
   url.search = '';
   url.hash = '';
   url.searchParams.set('v', '1');
   if(grid==='hex')url.searchParams.set('grid','hex');
-  url.searchParams.set('mode', mode);
+  url.searchParams.set('mode', 'daily');
   url.searchParams.set('size', size);
   url.searchParams.set('level', level);
-  if (mode === 'daily') url.searchParams.set('date', date);
-  else url.searchParams.set('seed', seed);
+  url.searchParams.set('date', date);
   return url.href;
 }
 
@@ -46,31 +55,27 @@ export function parsePuzzleLink(search, today) {
   if(!['square','hex'].includes(grid))return null;
   const shape=grid==='hex'?{grid}:{}; // Old links continue to select squares.
   const mode = params.get('mode'), size = Number(params.get('size')), level = params.get('level');
-  if (!['daily', 'practice'].includes(mode) || !SIZES.includes(size) || !LEVELS.includes(level)) return null;
+  if (mode !== 'daily' || !SIZES.includes(size) || !LEVELS.includes(level)) return null;
   if (mode === 'daily') {
     const date = params.get('date');
-    if (!/^\d{4}-\d{2}-\d{2}$/.test(date || '') || date > today) return null;
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(date || '') || date !== today) return null;
     const timestamp = Date.parse(`${date}T00:00:00Z`);
     if (!Number.isFinite(timestamp) || new Date(timestamp).toISOString().slice(0, 10) !== date) return null;
     return { ...shape, mode, size, level, date };
   }
-  const rawSeed = params.get('seed');
-  if (!/^\d{1,10}$/.test(rawSeed || '')) return null;
-  const seed = Number(rawSeed);
-  if (!Number.isInteger(seed) || seed < 0 || seed > 0xffffffff) return null;
-  return { ...shape, mode, size, level, seed };
+  return null;
 }
 
-export function shareText({ size, level, elapsed, hints, mode, date, records, seed, grid='square' }) {
+export function shareText({ size, level, elapsed, hints, date, records, grid='square' }) {
   const lines = [
-    `Slitherlink ${mode === 'daily' ? `오늘의 퍼즐 · ${date}` : '자유 연습'} 완성!`,
+    `Slitherlink 오늘의 퍼즐 · ${date} 완성!`,
     `${GRID_LABELS[grid]} · 크기 ${size}×${size} · 난이도 ${LEVEL_LABELS[level]}`,
     `소요 시간 ${formatTime(elapsed)} · ${hints ? `힌트 ${hints}회` : '힌트 없이 완성'}`,
   ];
-  if (mode === 'daily') {
+  {
     lines.push('', `데일리 ${dailyCount(records)}/9 완성 (행: 5·7·9 / 열: 쉬움·보통·어려움)`);
     for (const n of SIZES) lines.push(LEVELS.map(difficulty => records?.[`${n}:${difficulty}`] ? '🟩' : '⬜').join(''));
   }
-  lines.push('', '같은 퍼즐 풀어보기', puzzleUrl({ size, level, mode, date, seed, grid }));
+  lines.push('', '같은 퍼즐 풀어보기', puzzleUrl({ size, level, date, grid }));
   return lines.join('\n');
 }

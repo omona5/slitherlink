@@ -45,9 +45,9 @@ test('six-edge single cells work and multiple hex loops never count as a win',()
  assert.equal(inspect(t,Array(9).fill(null),state).solved,false);
 });
 
-test('hex daily and practice links retain shape, while old square links stay compatible',()=>{
- for(const mode of ['daily','practice']){
-  const puzzle={grid:'hex',mode,size:7,level:'medium',...(mode==='daily'?{date:'2026-11-21'}:{seed:123456})};
+test('hex daily links retain shape while practice links remain disabled',()=>{
+ {
+  const puzzle={grid:'hex',mode:'daily',size:7,level:'medium',date:'2026-11-22'};
   const url=new URL(puzzleUrl(puzzle));
   assert.equal(url.searchParams.get('grid'),'hex');
   assert.deepEqual(parsePuzzleLink(url.search,'2026-11-22'),puzzle);
@@ -55,7 +55,8 @@ test('hex daily and practice links retain shape, while old square links stay com
   assert.match(text,/육각형 · 크기 7×7 · 난이도 보통/);
   assert.equal(text.split('\n').at(-1),url.href);
  }
- assert.deepEqual(parsePuzzleLink('?v=1&mode=practice&size=5&level=easy&seed=42','2026-11-22'),{mode:'practice',size:5,level:'easy',seed:42});
+ assert.deepEqual(parsePuzzleLink('?v=1&mode=daily&size=5&level=easy&date=2026-11-22','2026-11-22'),{mode:'daily',size:5,level:'easy',date:'2026-11-22'});
+ assert.equal(parsePuzzleLink('?v=1&mode=practice&size=5&level=easy&seed=42','2026-11-22'),null);
  assert.equal(parsePuzzleLink('?grid=triangle&mode=practice&size=5&level=easy&seed=42','2026-11-22'),null);
  assert.equal(parsePuzzleLink('?grid=hex&grid=square&mode=practice&size=5&level=easy&seed=42','2026-11-22'),null);
 });
